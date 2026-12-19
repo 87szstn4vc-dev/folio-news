@@ -5,6 +5,7 @@ Standard library only. A feed that fails is logged and skipped, so one broken
 source never stops the edition from being printed.
 """
 import html
+import html.parser
 import json
 import os
 import re
@@ -20,6 +21,10 @@ ROOT = Path(__file__).resolve().parent.parent
 FEEDS_FILE = Path(os.environ.get("FEEDS_FILE", ROOT / "scripts" / "feeds.json"))
 OUT_FILE = Path(os.environ.get("OUT_FILE", ROOT / "data" / "news.json"))
 RATES_FILE = os.environ.get("RATES_FILE")  # for local testing only
+GUARDIAN_KEY = os.environ.get("GUARDIAN_API_KEY", "").strip()
+GUARDIAN_FILE = os.environ.get("GUARDIAN_FILE")  # for local testing only
+# One API call per group each run: 3 calls an hour, 72 a day.
+GUARDIAN_SECTIONS = ["sport|football", "culture|film|music|books|artanddesign|stage|tv-and-radio", "law"]
 PER_CATEGORY = 240
 PER_FEED = 20          # so every continent gets a fair share
 MAX_AGE_DAYS = 5       # older stories are dropped
@@ -273,6 +278,72 @@ def fetch_rates():
     return {"date": days[-1], "source": "European Central Bank reference rates", "pairs": out}
 
 
+class _Sanitizer(html.parser.HTMLParser):
+    """Rebuild article HTML from scratch, keeping only plain text-formatting tags."""
+    KEEP = {"p", "h2", "h3", "blockquote", "ul", "ol", "li", "strong", "b", "em", "i", "br", "a"}
+    DROP = {"script", "style", "figure", "aside", "iframe", "noscript", "video", "audio", "form", "svg", "gu-atom", "picture"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out, self.skip = [], 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.DROP:
+            self.skip += 1
+        elif not self.skip and tag in self.KEEP:
+            if tag == "a":
+                href = dict(attrs).get("href") or ""
+                if re.match(r"^https?://", href):
+                    self.out.append(f'<a href="{html.escape(href, quote=True)}" target="_blank" rel="noopener">')
+                else:
+                    self.out.append("<a>")
+            else:
+                self.out.append(f"<{tag}>")
+
+    def handle_endtag(self, tag):
+        if tag in self.DROP:
+            self.skip = max(0, self.skip - 1)
+        elif not self.skip and tag in self.KEEP and tag != "br":
+            self.out.append(f"</{tag}>")
+
+    def handle_data(self, data):
+        if not self.skip:
+            self.out.append(html.escape(data, quote=False))
+
+
+def sanitize(body_html):
+    s = _Sanitizer()
+    s.feed(body_html or "")
+    s.close()
+    out = "".join(s.out)
+    return re.sub(r"<p>\s*</p>", "", out).strip()
+
+
+def url_key(url):
+    return (url or "").split("?")[0].split("#")[0].rstrip("/")
+
+
+def guardian_articles():
+    """Full article text for recent Guardian stories, from the Guardian's own API. Fetched fresh every run."""
+    if GUARDIAN_FILE:
+        results = json.loads(Path(GUARDIAN_FILE).read_text())["response"]["results"]
+    elif not GUARDIAN_KEY:
+        return {}, "skipped (no GUARDIAN_API_KEY secret set)"
+    else:
+        results = []
+        for section in GUARDIAN_SECTIONS:
+            q = urllib.parse.urlencode({"section": section, "show-fields": "body,byline", "page-size": 50,
+                                        "order-by": "newest", "api-key": GUARDIAN_KEY})
+            results += json.loads(fetch(f"https://content.guardianapis.com/search?{q}"))["response"]["results"]
+    found = {}
+    for r in results:
+        f = r.get("fields") or {}
+        body = sanitize(f.get("body"))
+        if len(body) > 200:
+            found[url_key(r.get("webUrl"))] = {"body": body, "byline": clean(f.get("byline"))}
+    return found, f"{len(found)} full articles"
+
+
 def main():
     config = json.loads(FEEDS_FILE.read_text())
     cutoff = (datetime.now(timezone.utc) - timedelta(days=MAX_AGE_DAYS)).isoformat()
@@ -300,6 +371,18 @@ def main():
         report.append(f"     {cat_id:8} merged {before - len(cat_items)} duplicate stories")
         cat_items.sort(key=lambda i: i["published"] or "", reverse=True)
         stories.extend(cat_items[:PER_CATEGORY])
+
+    try:
+        articles, note = guardian_articles()
+        added = 0
+        for st in stories:
+            a = articles.get(url_key(st["link"]))
+            if a:
+                st["body"], st["byline"], st["body_from"] = a["body"], a["byline"], "The Guardian"
+                added += 1
+        report.append(f"OK   guardian {note}, {added} matched to stories")
+    except Exception as exc:
+        report.append(f"FAIL guardian {type(exc).__name__}: {str(exc).replace(GUARDIAN_KEY, '***') if GUARDIAN_KEY else exc}")
 
     try:
         rates = fetch_rates()

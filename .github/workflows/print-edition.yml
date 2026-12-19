@@ -29,6 +29,8 @@ jobs:
           python-version: "3.12"
       - name: Collect headlines
         run: python scripts/fetch_news.py
+        env:
+          GUARDIAN_API_KEY: ${{ secrets.GUARDIAN_API_KEY }}
       - name: Assemble site
         run: |
           mkdir -p _site/data

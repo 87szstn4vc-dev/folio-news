@@ -98,7 +98,7 @@
     return `<article class="card${s.image ? "" : " text-only"}" data-cat="${esc(s.category)}" data-link="${esc(s.link)}" style="--i:${i % PAGE}" tabindex="0">
       <button class="save${isSaved(s) ? " on" : ""}" data-save aria-label="Save story">${ICON.bookmark}</button>
       ${img}
-      <div class="body">${catLabel(s)}<h3>${esc(s.title)}</h3>${s.summary ? `<p>${esc(s.summary)}</p>` : ""}${meta(s)}</div>
+      <div class="body">${catLabel(s)}${s.body ? '<span class="full">Full article</span>' : ""}<h3>${esc(s.title)}</h3>${s.summary ? `<p>${esc(s.summary)}</p>` : ""}${meta(s)}</div>
     </article>`;
   }
 
@@ -217,7 +217,11 @@
       <div class="content">
         ${catLabel(s)}
         <h2>${esc(s.title)}</h2>
-        ${s.summary ? `<div class="excerpt">${s.summary.split("\n").map((t) => `<p>${esc(t)}</p>`).join("")}</div>` : ""}
+        ${s.body
+          ? `<div class="byline-row">${s.byline ? `By ${esc(s.byline)} · ` : ""}From ${esc(s.body_from || s.source)}</div>
+             <div class="article">${s.body}</div>
+             <p class="credit">Article by ${esc(s.body_from || s.source)}, supplied by the Guardian Open Platform. <a href="${esc(safeUrl(s.link))}" target="_blank" rel="noopener">Read it on theguardian.com</a>.</p>`
+          : s.summary ? `<div class="excerpt">${s.summary.split("\n").map((t) => `<p>${esc(t)}</p>`).join("")}</div>` : ""}
         ${meta(s)}
         ${s.also && s.also.length ? `<div class="also"><span>Also covered by</span>${s.also.map((a) =>
           `<a href="${esc(safeUrl(a.link))}" target="_blank" rel="noopener">${esc(a.publisher)}</a>`).join("")}</div>` : ""}
@@ -234,7 +238,7 @@
   function toggleSave(link) {
     const s = find(link); if (!s) return false;
     if (isSaved(s)) { saved = saved.filter((x) => x.link !== link); toast("Removed from Saved"); }
-    else { saved = [s, ...saved].slice(0, 200); toast("Saved"); }
+    else { const { body, ...rest } = s; saved = [rest, ...saved].slice(0, 200); toast("Saved"); }
     save("folio.saved", saved);
     return isSaved(s);
   }
