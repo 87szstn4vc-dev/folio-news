@@ -1,6 +1,6 @@
-# The Morning Folio
+# Folio
 
-A 2012 print-magazine-style news site for **Sport, Culture, Legal and Forex**.
+A minimal, modern news site for **Sport, Culture, Legal and Forex**.
 Every hour, a GitHub Action collects headlines from public RSS feeds and republishes the site on GitHub Pages.
 
 ## Turn it on (one time)

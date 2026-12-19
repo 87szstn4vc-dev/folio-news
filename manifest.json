@@ -1,10 +1,10 @@
 {
-  "name": "The Morning Folio",
+  "name": "Folio",
   "short_name": "Folio",
-  "description": "Sport, Culture, Legal and Forex news in one magazine.",
+  "description": "Sport, Culture, Legal and Forex news from every continent.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#d9d1c3",
-  "theme_color": "#3b2a1e",
+  "background_color": "#f5f5f7",
+  "theme_color": "#f5f5f7",
   "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }
