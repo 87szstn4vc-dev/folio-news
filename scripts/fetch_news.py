@@ -10,6 +10,8 @@ import json
 import os
 import re
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -236,12 +238,28 @@ def feed_url(feed):
     return f"https://news.google.com/rss/search?q={q}&hl=en-{ed}&gl={ed}&ceid={ed}:en"
 
 
-def fetch(url):
+_last_gnews = [0.0]
+
+
+def fetch(url, tries=3):
     if url.startswith("file://"):
         return Path(url[7:]).read_bytes()
+    if "news.google.com" in url:  # be gentle: at most one Google News request every 2 seconds
+        wait = 2.0 - (time.monotonic() - _last_gnews[0])
+        if wait > 0:
+            time.sleep(wait)
+        _last_gnews[0] = time.monotonic()
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        return r.read()
+    for attempt in range(tries):
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return r.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code in (429, 503) and attempt < tries - 1:
+                retry = exc.headers.get("Retry-After", "")
+                time.sleep(min(int(retry), 60) if retry.isdigit() else 15 * (attempt + 1))
+                continue
+            raise
 
 
 def fetch_rates():
@@ -382,7 +400,8 @@ def main():
                 added += 1
         report.append(f"OK   guardian {note}, {added} matched to stories")
     except Exception as exc:
-        report.append(f"FAIL guardian {type(exc).__name__}: {str(exc).replace(GUARDIAN_KEY, '***') if GUARDIAN_KEY else exc}")
+        hint = " (the key was rejected: check it was copied exactly and is activated)" if "401" in str(exc) or "403" in str(exc) else ""
+        report.append(f"FAIL guardian {type(exc).__name__}: {str(exc).replace(GUARDIAN_KEY, '***') if GUARDIAN_KEY else exc}{hint}")
 
     try:
         rates = fetch_rates()
