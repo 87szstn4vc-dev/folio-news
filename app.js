@@ -17,7 +17,7 @@
     shown: PAGE,
   };
   let saved = load("folio.saved", []);          // full story objects, newest first
-  let all = [], labels = {}, regionOrder = [], current = [];
+  let all = [], labels = {}, regionOrder = [], current = [], rates = null;
 
   const TITLES = { all: "The world, filtered.", sport: "Sport.", culture: "Culture.", legal: "Legal.", forex: "Forex.", saved: "Saved for later." };
   const ICON = {
@@ -43,7 +43,7 @@
     return d === 1 ? "Yesterday" : `${d}d ago`;
   }
   const meta = (s) =>
-    `<div class="meta"><b>${esc(s.publisher || s.source)}</b>${s.region ? " · " + esc(s.region) : ""}${s.published ? " · " + ago(s.published) : ""}</div>`;
+    `<div class="meta"><b>${esc(s.publisher || s.source)}</b>${s.region ? " · " + esc(s.region) : ""}${s.published ? " · " + ago(s.published) : ""}${s.also && s.also.length ? ` · <span class="more">+${s.also.length} source${s.also.length > 1 ? "s" : ""}</span>` : ""}</div>`;
   const catLabel = (s) => `<span class="cat" data-cat="${esc(s.category)}">${esc(labels[s.category] || s.category)}</span>`;
 
   function persist() {
@@ -105,7 +105,11 @@
   function render(full = true) {
     current = filtered();
     const browsing = !state.q && state.cat !== "saved";
-    const hero = browsing ? current.find((s) => s.image) : null;
+    // top story: among the newest stories with a photo, prefer the one most outlets are covering
+    const pick = current.filter((s) => s.image).slice(0, 12);
+    const hero = browsing && pick.length
+      ? pick.reduce((a, b) => ((b.also || []).length > (a.also || []).length ? b : a))
+      : null;
     const rest = current.filter((s) => s !== hero);
 
     $("headline").textContent = state.q ? `“${state.q}”` : TITLES[state.cat] || TITLES.all;
@@ -127,6 +131,10 @@
       $("fxRail").hidden = fx.length < 3;
       $("fxTrack").innerHTML = fx.map((s) =>
         `<article class="fx" data-link="${esc(s.link)}" tabindex="0">${catLabel(s)}<h3>${esc(s.title)}</h3>${meta(s)}</article>`).join("");
+      const showRates = rates && rates.pairs.length && browsing && !state.region && (state.cat === "all" || state.cat === "forex");
+      $("markets").hidden = !showRates;
+      if (showRates) renderRates();
+      $("syncbar").hidden = !(state.cat === "saved" && saved.length);
       $("gridTitle").textContent = state.cat === "saved" ? "Your list" : state.q ? "Results" : "Latest";
       $("gridHead").hidden = !rest.length;
       renderChips();
@@ -136,6 +144,65 @@
     }
     $("count").textContent = rest.length ? `${rest.length} ${rest.length === 1 ? "story" : "stories"}` : "";
     $("grid").innerHTML = rest.slice(0, state.shown).map(cardHTML).join("");
+  }
+
+  // ---------- markets ----------
+  function spark(hist, up) {
+    const w = 96, h = 32, min = Math.min(...hist), max = Math.max(...hist), span = max - min || 1;
+    const pts = hist.map((v, i) => `${(i / (hist.length - 1)) * w},${h - 3 - ((v - min) / span) * (h - 6)}`).join(" ");
+    return `<svg class="spark ${up ? "up" : "down"}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;
+  }
+  function renderRates() {
+    const d = new Date(rates.date + "T12:00:00Z");
+    $("ratesNote").textContent = `ECB reference rates · ${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
+    $("rates").innerHTML = rates.pairs.map((p) => {
+      const up = p.change >= 0;
+      return `<div class="rate">
+        <div class="rate-top"><span class="pair">${esc(p.pair)}</span><span class="chg ${up ? "up" : "down"}">${up ? "+" : ""}${p.change.toFixed(2)}%</span></div>
+        <div class="rate-num">${Number(p.rate).toFixed(p.rate < 20 ? 4 : 2)}</div>
+        ${spark(p.history, up)}
+      </div>`;
+    }).join("");
+  }
+
+  // ---------- sync saved stories between devices ----------
+  const b64 = { enc: (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""),
+                dec: (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)) };
+  const slim = (s) => ({ title: s.title, link: s.link, source: s.source, publisher: s.publisher || "", category: s.category,
+                         region: s.region, published: s.published, image: s.image || null, summary: (s.summary || "").slice(0, 160) });
+  async function packSaved() {
+    const raw = new TextEncoder().encode(JSON.stringify(saved.map(slim)));
+    if (!window.CompressionStream) return "j" + b64.enc(raw);
+    const buf = await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer();
+    return "z" + b64.enc(new Uint8Array(buf));
+  }
+  async function unpackSaved(code) {
+    let bytes = b64.dec(code.slice(1));
+    if (code[0] === "z") bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  $("syncBtn").addEventListener("click", async () => {
+    const url = `${location.origin}${location.pathname}#sync=${await packSaved()}`;
+    if (navigator.share && matchMedia("(hover: none)").matches) {
+      navigator.share({ title: "My saved stories on Folio", url }).catch(() => {});
+    } else {
+      try { await navigator.clipboard.writeText(url); toast("Sync link copied"); }
+      catch { prompt("Copy this link:", url); }
+    }
+  });
+  async function importFromHash() {
+    const m = location.hash.match(/^#sync=([jz][\w-]+)$/);
+    if (!m) return;
+    history.replaceState(null, "", location.pathname + location.search);
+    try {
+      const incoming = await unpackSaved(m[1]);
+      const have = new Set(saved.map((s) => s.link));
+      const added = incoming.filter((s) => s && s.link && /^https?:/.test(s.link) && !have.has(s.link));
+      saved = [...added, ...saved].slice(0, 200);
+      save("folio.saved", saved);
+      state.cat = "saved"; persist(); render();
+      toast(added.length ? `Added ${added.length} saved ${added.length === 1 ? "story" : "stories"}` : "Already up to date");
+    } catch { toast("That sync link didn't work"); }
   }
 
   // ---------- story sheet ----------
@@ -152,6 +219,8 @@
         <h2>${esc(s.title)}</h2>
         ${s.summary ? `<p>${esc(s.summary)}</p>` : ""}
         ${meta(s)}
+        ${s.also && s.also.length ? `<div class="also"><span>Also covered by</span>${s.also.map((a) =>
+          `<a href="${esc(safeUrl(a.link))}" target="_blank" rel="noopener">${esc(a.publisher)}</a>`).join("")}</div>` : ""}
         <div class="actions">
           <a class="btn" href="${esc(safeUrl(s.link))}" target="_blank" rel="noopener">Read at ${esc(s.publisher || s.source)} ${ICON.out}</a>
           <button class="btn ghost${isSaved(s) ? " on" : ""}" data-save-sheet>${ICON.bookmark}<span>${isSaved(s) ? "Saved" : "Save"}</span></button>
@@ -268,7 +337,8 @@
 
   fetch("data/news.json?t=" + Date.now())
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-    .then((data) => { all = data.stories || []; setup(data); render(); })
-    .catch(() => { setup({}); render(); });
+    .then((data) => { all = data.stories || []; rates = data.rates || null; setup(data); render(); importFromHash(); })
+    .catch(() => { setup({}); render(); importFromHash(); });
+  addEventListener("hashchange", importFromHash);
   if (document.fonts) document.fonts.ready.then(moveThumb);
 })();

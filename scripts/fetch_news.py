@@ -12,17 +12,30 @@ import sys
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FEEDS_FILE = Path(os.environ.get("FEEDS_FILE", ROOT / "scripts" / "feeds.json"))
 OUT_FILE = Path(os.environ.get("OUT_FILE", ROOT / "data" / "news.json"))
+RATES_FILE = os.environ.get("RATES_FILE")  # for local testing only
 PER_CATEGORY = 240
-PER_FEED = 20  # so every continent gets a fair share
+PER_FEED = 20          # so every continent gets a fair share
+MAX_AGE_DAYS = 5       # older stories are dropped
+SIMILAR = 0.6          # headline word overlap at which two stories count as the same
+MAX_ALSO = 6           # extra publishers listed on a merged story
 SUMMARY_CHARS = 280
-USER_AGENT = "Mozilla/5.0 (compatible; MagazineNewsReader/1.0)"
+USER_AGENT = "Mozilla/5.0 (compatible; FolioNewsReader/1.0)"
+
+# Currency pairs shown in the Forex section: (label, ISO code, USD is the base?)
+PAIRS = [
+    ("EUR/USD", "EUR", False), ("GBP/USD", "GBP", False), ("USD/JPY", "JPY", True),
+    ("USD/CHF", "CHF", True), ("AUD/USD", "AUD", False), ("USD/CAD", "CAD", True),
+    ("NZD/USD", "NZD", False), ("USD/CNY", "CNY", True), ("USD/INR", "INR", True),
+    ("USD/ZAR", "ZAR", True), ("USD/BRL", "BRL", True), ("USD/MXN", "MXN", True),
+]
+RATE_HOSTS = ["https://api.frankfurter.dev/v1", "https://api.frankfurter.app"]
 
 NS = {
     "atom": "http://www.w3.org/2005/Atom",
@@ -32,6 +45,7 @@ NS = {
     "rss1": "http://purl.org/rss/1.0/",
 }
 GNEWS_EDITIONS = {"US", "GB", "IN", "AU", "ZA", "NG", "KE", "SG", "NZ", "CA"}
+STOPWORDS = set("a an the of to in on for and or with at by from as is are was were be after over into says say new vs".split())
 
 
 def clean(text, limit=None):
@@ -61,20 +75,35 @@ def parse_date(value):
     return dt.astimezone(timezone.utc).isoformat()
 
 
+def sharpen(url):
+    """Ask for a bigger version of images whose size is in the URL."""
+    if not url:
+        return url
+    # BBC: .../ace/standard/240/... -> 976 pixels wide
+    url = re.sub(r"(ichef\.bbci\.co\.uk/(?:ace/(?:standard|ws)|news))/\d{2,3}/", r"\1/976/", url)
+    return url
+
+
 def find_image(node, description_html):
-    for tag in ("media:content", "media:thumbnail"):
-        for el in node.findall(tag, NS):
-            url = el.get("url")
-            if url and (el.get("medium") in (None, "image") or tag == "media:thumbnail"):
-                return url
-    for el in node.findall("media:group/media:content", NS):
-        if el.get("url"):
-            return el.get("url")
-    enc = node.find("enclosure")
-    if enc is not None and (enc.get("type") or "").startswith("image"):
-        return enc.get("url")
-    m = re.search(r'<img[^>]+src="([^"]+)"', description_html or "")
-    return html.unescape(m.group(1)) if m else None
+    """Pick the widest image the item offers."""
+    best, best_w = None, -1
+    for el in node.findall(".//media:content", NS) + node.findall(".//media:thumbnail", NS):
+        url = el.get("url")
+        if not url or el.get("medium") not in (None, "image"):
+            continue
+        if el.get("type", "image").split("/")[0] not in ("image", ""):
+            continue
+        w = int(el.get("width") or 0)
+        if w > best_w:
+            best, best_w = url, w
+    if not best:
+        enc = node.find("enclosure")
+        if enc is not None and (enc.get("type") or "").startswith("image"):
+            best = enc.get("url")
+    if not best:
+        m = re.search(r'<img[^>]+src="([^"]+)"', description_html or "")
+        best = html.unescape(m.group(1)) if m else None
+    return sharpen(best)
 
 
 def text_of(node, path):
@@ -134,6 +163,52 @@ def tidy_aggregated(item):
     return item
 
 
+def fresh(item, cutoff):
+    return not item["published"] or item["published"] >= cutoff
+
+
+def words(title):
+    return {w for w in re.findall(r"[a-z0-9]+", title.lower()) if w not in STOPWORDS and len(w) > 1}
+
+
+def quality(item):
+    """Which copy of a duplicated story to keep: photo first, then summary, then newest."""
+    return (bool(item.get("image")), bool(item.get("summary")), item.get("published") or "")
+
+
+def merge_duplicates(items):
+    """Fold stories with near-identical headlines into one, remembering the other publishers."""
+    groups = []  # [(word set, [items])]
+    for it in items:
+        w = words(it["title"])
+        for gw, members in groups:
+            if w and gw and len(w & gw) / len(w | gw) >= SIMILAR:
+                members.append(it)
+                break
+        else:
+            groups.append((w, [it]))
+    merged = []
+    for _, members in groups:
+        members.sort(key=quality, reverse=True)
+        lead = dict(members[0])
+        if not lead.get("image"):
+            lead["image"] = next((m["image"] for m in members if m.get("image")), None)
+        if not lead.get("summary"):
+            lead["summary"] = next((m["summary"] for m in members if m.get("summary")), "")
+        lead["published"] = max((m["published"] or "" for m in members), default="") or None
+        lead_pub = lead.get("publisher") or lead["source"]
+        also, names = [], {lead_pub}
+        for m in members[1:]:
+            name = m.get("publisher") or m["source"]
+            if name not in names:
+                names.add(name)
+                also.append({"publisher": name, "link": m["link"]})
+        if also:
+            lead["also"] = also[:MAX_ALSO]
+        merged.append(lead)
+    return merged
+
+
 def feed_url(feed):
     if "url" in feed:
         return feed["url"]
@@ -153,15 +228,50 @@ def fetch(url):
         return r.read()
 
 
+def fetch_rates():
+    """Daily reference rates (European Central Bank, via Frankfurter) for the last ~2 weeks."""
+    codes = ",".join(c for _, c, _ in PAIRS)
+    start = (datetime.now(timezone.utc) - timedelta(days=16)).date().isoformat()
+    if RATES_FILE:
+        data = json.loads(Path(RATES_FILE).read_text())
+    else:
+        last = None
+        for host in RATE_HOSTS:
+            try:
+                data = json.loads(fetch(f"{host}/{start}..?from=USD&to={codes}"))
+                break
+            except Exception as exc:
+                last = exc
+        else:
+            raise last
+    days = sorted(data["rates"])
+    out = []
+    for label, code, usd_base in PAIRS:
+        series = [data["rates"][d][code] for d in days if code in data["rates"][d]]
+        if not usd_base:
+            series = [1 / v for v in series]
+        if len(series) < 2:
+            continue
+        now, prev = series[-1], series[-2]
+        out.append({
+            "pair": label,
+            "rate": round(now, 4 if now < 20 else 2),
+            "change": round((now - prev) / prev * 100, 2),
+            "history": [round(v, 5) for v in series],
+        })
+    return {"date": days[-1], "source": "European Central Bank reference rates", "pairs": out}
+
+
 def main():
     config = json.loads(FEEDS_FILE.read_text())
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=MAX_AGE_DAYS)).isoformat()
     stories, report = [], []
     for cat_id, cat in config["categories"].items():
         seen, cat_items = set(), []
         for feed in cat["feeds"]:
             try:
                 items = [tidy_aggregated(i) for i in parse_feed(fetch(feed_url(feed)))]
-                kept = [i for i in items if matches(i, feed.get("keywords"))]
+                kept = [i for i in items if matches(i, feed.get("keywords")) and fresh(i, cutoff)]
                 kept.sort(key=lambda i: i["published"] or "", reverse=True)
                 kept = kept[:PER_FEED]
                 report.append(f"OK   {cat_id:8} {feed.get('region', ''):14} {feed['source']:38} {len(kept)}/{len(items)}")
@@ -169,14 +279,23 @@ def main():
                 report.append(f"FAIL {cat_id:8} {feed.get('region', ''):14} {feed['source']:38} {type(exc).__name__}: {exc}")
                 continue
             for i in kept:
-                key = i["title"].lower()
-                if i["link"] in seen or key in seen:
+                if i["link"] in seen:
                     continue
-                seen.update((i["link"], key))
+                seen.add(i["link"])
                 cat_items.append({**i, "source": feed["source"], "category": cat_id,
                                   "region": feed.get("region", "Global")})
+        before = len(cat_items)
+        cat_items = merge_duplicates(cat_items)
+        report.append(f"     {cat_id:8} merged {before - len(cat_items)} duplicate stories")
         cat_items.sort(key=lambda i: i["published"] or "", reverse=True)
         stories.extend(cat_items[:PER_CATEGORY])
+
+    try:
+        rates = fetch_rates()
+        report.append(f"OK   rates    {len(rates['pairs'])} pairs, {rates['date']}")
+    except Exception as exc:
+        rates = None
+        report.append(f"FAIL rates    {type(exc).__name__}: {exc}")
 
     stories.sort(key=lambda i: i["published"] or "", reverse=True)
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -184,6 +303,7 @@ def main():
         "generated": datetime.now(timezone.utc).isoformat(),
         "categories": {k: v["label"] for k, v in config["categories"].items()},
         "regions": config.get("regions", []),
+        "rates": rates,
         "stories": stories,
     }, ensure_ascii=False, indent=1))
     print("\n".join(report))
