@@ -349,6 +349,24 @@
   addEventListener("resize", edge);
   setTimeout(edge, 300);
 
+  // ---------- stay up to date ----------
+  // Phones (especially home-screen apps) can keep an old copy of the page.
+  // Compare with the live version and reload once if this copy is out of date.
+  const myVersion = document.querySelector('meta[name="folio-version"]')?.content || "";
+  async function checkVersion() {
+    if (!myVersion || myVersion.includes("__")) return;          // local preview
+    try {
+      const live = (await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json()).version;
+      if (live && live !== myVersion && sessionStorage.getItem("folio.reloadedFor") !== live) {
+        sessionStorage.setItem("folio.reloadedFor", live);       // never loop
+        const u = new URL(location.href); u.searchParams.set("v", live);
+        location.replace(u.toString());
+      }
+    } catch {}
+  }
+  checkVersion();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkVersion(); });
+
   // ---------- data ----------
   function setup(data) {
     labels = data.categories || {};
