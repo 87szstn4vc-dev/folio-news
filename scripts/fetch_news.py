@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sys
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
@@ -18,7 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FEEDS_FILE = Path(os.environ.get("FEEDS_FILE", ROOT / "scripts" / "feeds.json"))
 OUT_FILE = Path(os.environ.get("OUT_FILE", ROOT / "data" / "news.json"))
-PER_CATEGORY = 80
+PER_CATEGORY = 240
+PER_FEED = 20  # so every continent gets a fair share
 SUMMARY_CHARS = 280
 USER_AGENT = "Mozilla/5.0 (compatible; MagazineNewsReader/1.0)"
 
@@ -27,7 +29,9 @@ NS = {
     "media": "http://search.yahoo.com/mrss/",
     "content": "http://purl.org/rss/1.0/modules/content/",
     "dc": "http://purl.org/dc/elements/1.1/",
+    "rss1": "http://purl.org/rss/1.0/",
 }
+GNEWS_EDITIONS = {"US", "GB", "IN", "AU", "ZA", "NG", "KE", "SG", "NZ", "CA"}
 
 
 def clean(text, limit=None):
@@ -96,15 +100,19 @@ def parse_feed(xml_bytes):
                 "published": parse_date(text_of(e, "atom:published") or text_of(e, "atom:updated")),
                 "image": find_image(e, desc),
             })
-    else:  # RSS 2.0
-        for it in root.iter("item"):
-            desc = text_of(it, "description") or text_of(it, "content:encoded")
+    else:  # RSS 2.0, or RSS 1.0 (RDF) where every tag is namespaced
+        rdf = root.find("rss1:item", NS) is not None
+        p = "rss1:" if rdf else ""
+        for it in (root.findall("rss1:item", NS) if rdf else root.iter("item")):
+            desc = text_of(it, p + "description") or text_of(it, "content:encoded")
+            src = it.find("source")
             items.append({
-                "title": clean(text_of(it, "title")),
-                "link": (text_of(it, "link") or text_of(it, "guid")).strip(),
+                "title": clean(text_of(it, p + "title")),
+                "link": (text_of(it, p + "link") or text_of(it, "guid")).strip(),
                 "summary": clean(desc, SUMMARY_CHARS),
                 "published": parse_date(text_of(it, "pubDate") or text_of(it, "dc:date")),
                 "image": find_image(it, desc),
+                "publisher": clean(src.text) if src is not None and src.text else "",
             })
     return [i for i in items if i["title"] and i["link"]]
 
@@ -114,6 +122,27 @@ def matches(item, keywords):
         return True
     hay = f" {item['title']} {item['summary']} ".lower()
     return any(re.search(r"\b" + re.escape(k.lower()) + r"\b", hay) for k in keywords)
+
+
+def tidy_aggregated(item):
+    """Google News style: title ends with ' - Publisher' and the summary only repeats the title."""
+    pub = item.get("publisher")
+    if pub and item["title"].endswith(" - " + pub):
+        item["title"] = item["title"][: -len(pub) - 3].rstrip()
+    if pub:
+        item["summary"] = ""
+    return item
+
+
+def feed_url(feed):
+    if "url" in feed:
+        return feed["url"]
+    g = feed["gnews"]
+    ed = g.get("ed", "US").upper()
+    if ed not in GNEWS_EDITIONS:
+        raise ValueError(f"unknown Google News edition {ed}")
+    q = urllib.parse.quote(g["q"] + " when:3d")
+    return f"https://news.google.com/rss/search?q={q}&hl=en-{ed}&gl={ed}&ceid={ed}:en"
 
 
 def fetch(url):
@@ -131,17 +160,21 @@ def main():
         seen, cat_items = set(), []
         for feed in cat["feeds"]:
             try:
-                items = parse_feed(fetch(feed["url"]))
+                items = [tidy_aggregated(i) for i in parse_feed(fetch(feed_url(feed)))]
                 kept = [i for i in items if matches(i, feed.get("keywords"))]
-                report.append(f"OK   {cat_id:8} {feed['source']:24} {len(kept)}/{len(items)}")
+                kept.sort(key=lambda i: i["published"] or "", reverse=True)
+                kept = kept[:PER_FEED]
+                report.append(f"OK   {cat_id:8} {feed.get('region', ''):14} {feed['source']:38} {len(kept)}/{len(items)}")
             except Exception as exc:  # keep going whatever happens
-                report.append(f"FAIL {cat_id:8} {feed['source']:24} {type(exc).__name__}: {exc}")
+                report.append(f"FAIL {cat_id:8} {feed.get('region', ''):14} {feed['source']:38} {type(exc).__name__}: {exc}")
                 continue
             for i in kept:
-                if i["link"] in seen:
+                key = i["title"].lower()
+                if i["link"] in seen or key in seen:
                     continue
-                seen.add(i["link"])
-                cat_items.append({**i, "source": feed["source"], "category": cat_id})
+                seen.update((i["link"], key))
+                cat_items.append({**i, "source": feed["source"], "category": cat_id,
+                                  "region": feed.get("region", "Global")})
         cat_items.sort(key=lambda i: i["published"] or "", reverse=True)
         stories.extend(cat_items[:PER_CATEGORY])
 
@@ -150,6 +183,7 @@ def main():
     OUT_FILE.write_text(json.dumps({
         "generated": datetime.now(timezone.utc).isoformat(),
         "categories": {k: v["label"] for k, v in config["categories"].items()},
+        "regions": config.get("regions", []),
         "stories": stories,
     }, ensure_ascii=False, indent=1))
     print("\n".join(report))

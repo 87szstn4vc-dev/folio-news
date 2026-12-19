@@ -49,6 +49,10 @@
     <input id="q" type="search" placeholder="e.g. Olympiacos, ECB, Supreme Court…">
   </label>
   <label class="field">
+    <span>Continent</span>
+    <select id="region"><option value="">Whole world</option></select>
+  </label>
+  <label class="field">
     <span>Source</span>
     <select id="source"><option value="">All sources</option></select>
   </label>
@@ -77,6 +81,10 @@
       <div class="box">
         <h3>The Index</h3>
         <ul id="counts" class="counts"></ul>
+      </div>
+      <div class="box">
+        <h3>Around the World</h3>
+        <ul id="regions" class="counts world"></ul>
       </div>
       <div class="box forexbox">
         <h3>Currency Desk</h3>

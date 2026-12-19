@@ -12,6 +12,7 @@
     cat: saved.cat || "all",
     q: "",
     source: saved.source || "",
+    region: saved.region || "",
     range: saved.range || "0",
     mute: saved.mute || "",
     shown: PAGE,
@@ -34,7 +35,7 @@
   }
 
   function persist() {
-    store.set({ cat: state.cat, source: state.source, range: state.range, mute: state.mute });
+    store.set({ cat: state.cat, region: state.region, source: state.source, range: state.range, mute: state.mute });
   }
 
   function filtered() {
@@ -43,9 +44,10 @@
     const cutoff = +state.range ? Date.now() - +state.range * 3600e3 : 0;
     return all.filter((s) => {
       if (state.cat !== "all" && s.category !== state.cat) return false;
+      if (state.region && s.region !== state.region) return false;
       if (state.source && s.source !== state.source) return false;
       if (cutoff && (!s.published || new Date(s.published) < cutoff)) return false;
-      const hay = `${s.title} ${s.summary} ${s.source}`.toLowerCase();
+      const hay = `${s.title} ${s.summary} ${s.source} ${s.publisher || ""}`.toLowerCase();
       if (q && !hay.includes(q)) return false;
       if (muted.some((w) => hay.includes(w))) return false;
       return true;
@@ -60,7 +62,9 @@
   }
 
   function byline(s) {
-    return `<div class="byline"><b>${esc(s.source)}</b>${s.published ? " · " + ago(s.published) : ""}</div>`;
+    const who = s.publisher || s.source;
+    const where = s.region ? ` · <span class="place">${esc(s.region)}</span>` : "";
+    return `<div class="byline"><b>${esc(who)}</b>${where}${s.published ? " · " + ago(s.published) : ""}</div>`;
   }
 
   function render() {
@@ -110,6 +114,15 @@
       ? "Printed " + new Date(data.generated).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
       : "Awaiting first print";
 
+    const present = new Set(all.map((s) => s.region));
+    const regions = (data.regions || []).filter((r) => present.has(r));
+    for (const r of present) if (r && !regions.includes(r)) regions.push(r);
+    if (state.region && !regions.includes(state.region)) state.region = "";
+    $("region").innerHTML = `<option value="">Whole world</option>` +
+      regions.map((r) => `<option${r === state.region ? " selected" : ""}>${esc(r)}</option>`).join("");
+    $("regions").innerHTML = regions.map((r) =>
+      `<li data-region="${esc(r)}"><span>${esc(r)}</span><b>${all.filter((s) => s.region === r).length}</b></li>`).join("");
+
     const sources = [...new Set(all.map((s) => s.source))].sort();
     $("source").innerHTML = `<option value="">All sources</option>` +
       sources.map((s) => `<option${s === state.source ? " selected" : ""}>${esc(s)}</option>`).join("");
@@ -137,14 +150,20 @@
     state.cat = li.dataset.go; state.shown = PAGE; persist(); render();
     window.scrollTo({ top: $("tabs").offsetTop - 10, behavior: "smooth" });
   });
+  $("regions").addEventListener("click", (e) => {
+    const li = e.target.closest("li"); if (!li) return;
+    state.region = li.dataset.region; $("region").value = state.region; state.shown = PAGE; persist(); render();
+    window.scrollTo({ top: $("tabs").offsetTop - 10, behavior: "smooth" });
+  });
+  $("region").addEventListener("change", (e) => { state.region = e.target.value; state.shown = PAGE; persist(); render(); });
   $("q").addEventListener("input", (e) => { state.q = e.target.value; state.shown = PAGE; render(); });
   $("source").addEventListener("change", (e) => { state.source = e.target.value; state.shown = PAGE; persist(); render(); });
   $("range").addEventListener("change", (e) => { state.range = e.target.value; state.shown = PAGE; persist(); render(); });
   $("mute").addEventListener("input", (e) => { state.mute = e.target.value; persist(); render(); });
   $("more").addEventListener("click", () => { state.shown += PAGE; render(); });
   $("reset").addEventListener("click", () => {
-    Object.assign(state, { cat: "all", q: "", source: "", range: "0", mute: "", shown: PAGE });
-    $("q").value = $("mute").value = ""; $("source").value = ""; $("range").value = "0";
+    Object.assign(state, { cat: "all", q: "", region: "", source: "", range: "0", mute: "", shown: PAGE });
+    $("q").value = $("mute").value = ""; $("source").value = ""; $("region").value = ""; $("range").value = "0";
     persist(); render();
   });
   $("range").value = state.range;

@@ -175,8 +175,8 @@ a { color: inherit; }
   border-radius: 8px;
   box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 2px 5px rgba(0,0,0,.18);
 }
-.field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 160px; }
-.field.search { flex: 2 1 260px; }
+.field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 130px; min-width: 0; }
+.field.search { flex: 2 1 220px; }
 .field span {
   font: 600 11px var(--label);
   letter-spacing: .16em;
@@ -283,6 +283,7 @@ a { color: inherit; }
   padding: 6px 8px 0 0;
   color: var(--c, var(--ink));
 }
+.cover > div:last-child { align-self: center; }
 .cover .label-line { display: flex; align-items: center; gap: 10px; }
 .cover .label-line::after { content: ""; flex: 1; border-top: 1px solid var(--rule); }
 
@@ -341,6 +342,9 @@ a { color: inherit; }
 .fxlist li::marker { font: 700 14px var(--display); color: var(--forex); }
 .fxlist a { text-decoration: none; }
 .fxlist a:hover { text-decoration: underline; }
+.world li { --c: var(--gold); }
+.world li b { color: #8a6a2f; }
+.byline .place { font-style: normal; font: 600 11px var(--label); letter-spacing: .12em; text-transform: uppercase; color: #8a6a2f; }
 .note p { margin: 0; font-style: italic; font-size: 14px; color: var(--ink-soft); }
 
 .more { display: block; margin: 34px auto 0; }

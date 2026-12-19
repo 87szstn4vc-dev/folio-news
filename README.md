@@ -9,7 +9,10 @@ Every hour, a GitHub Action collects headlines from public RSS feeds and republi
 3. Go to **Actions → Print the edition → Run workflow**. Your site appears at `https://<your-username>.github.io/<repo-name>/`.
 
 ## Change the news sources
-Edit `scripts/feeds.json`. Each category holds a list of feeds. Add `"keywords": [...]` to a feed to keep only matching stories.
+Edit `scripts/feeds.json`. Each category holds a list of feeds, and each feed belongs to a continent
+(Europe, North America, South America, Africa, Asia, Oceania or Global).
+A feed is either a `"url"` (any RSS/Atom feed) or a `"gnews"` Google News search, e.g.
+`{ "q": "rand OR naira exchange rate", "ed": "ZA" }`. Add `"keywords": [...]` to keep only matching stories.
 The Action log shows `OK` or `FAIL` for every feed.
 
 ## Run it on your computer

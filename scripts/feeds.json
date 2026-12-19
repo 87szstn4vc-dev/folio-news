@@ -1,43 +1,68 @@
 {
-  "_note": "Add, remove or change sources here. 'keywords' (optional) keeps only stories that mention at least one of them.",
+  "_note": "Each feed needs a source, a region and either a 'url' (any RSS/Atom feed) or 'gnews' (a Google News search: q = search words, ed = edition: US, GB, IN, AU, ZA, NG, KE, SG, NZ, CA). Optional 'keywords' keeps only stories that mention one of them.",
+  "regions": ["Europe", "North America", "South America", "Africa", "Asia", "Oceania", "Global"],
   "categories": {
     "sport": {
       "label": "Sport",
       "feeds": [
-        { "source": "BBC Sport", "url": "https://feeds.bbci.co.uk/sport/rss.xml" },
-        { "source": "The Guardian Sport", "url": "https://www.theguardian.com/uk/sport/rss" },
-        { "source": "ESPN", "url": "https://www.espn.com/espn/rss/news" },
-        { "source": "Sky Sports", "url": "https://www.skysports.com/rss/12040" }
+        { "source": "BBC Sport", "region": "Europe", "url": "https://feeds.bbci.co.uk/sport/rss.xml" },
+        { "source": "The Guardian Sport", "region": "Europe", "url": "https://www.theguardian.com/uk/sport/rss" },
+        { "source": "Greek sport (Google News)", "region": "Europe", "gnews": { "q": "Greece football OR basketball OR Olympiacos OR Panathinaikos OR AEK", "ed": "US" } },
+        { "source": "ESPN", "region": "North America", "url": "https://www.espn.com/espn/rss/news" },
+        { "source": "CBS Sports", "region": "North America", "url": "https://www.cbssports.com/rss/headlines/" },
+        { "source": "South American sport (Google News)", "region": "South America", "gnews": { "q": "football Brazil OR Argentina OR Colombia OR Uruguay OR Chile OR Copa Libertadores", "ed": "US" } },
+        { "source": "allAfrica Sport", "region": "Africa", "url": "https://allafrica.com/tools/headlines/rdf/sport/headlines.rdf" },
+        { "source": "African sport (Google News)", "region": "Africa", "gnews": { "q": "sport Africa OR AFCON OR Springboks OR Super Eagles", "ed": "ZA" } },
+        { "source": "The Hindu Sport", "region": "Asia", "url": "https://www.thehindu.com/sport/feeder/default.rss" },
+        { "source": "Asian sport (Google News)", "region": "Asia", "gnews": { "q": "sport Japan OR China OR Korea OR cricket OR Asian Cup", "ed": "SG" } },
+        { "source": "RNZ Sport", "region": "Oceania", "url": "https://www.rnz.co.nz/rss/sport.xml" },
+        { "source": "Australian sport (Google News)", "region": "Oceania", "gnews": { "q": "AFL OR NRL OR Socceroos OR Wallabies OR All Blacks", "ed": "AU" } }
       ]
     },
     "culture": {
       "label": "Culture",
       "feeds": [
-        { "source": "The Guardian Culture", "url": "https://www.theguardian.com/uk/culture/rss" },
-        { "source": "BBC Arts", "url": "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml" },
-        { "source": "NPR Arts", "url": "https://feeds.npr.org/1008/rss.xml" }
+        { "source": "The Guardian Culture", "region": "Europe", "url": "https://www.theguardian.com/uk/culture/rss" },
+        { "source": "BBC Arts", "region": "Europe", "url": "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml" },
+        { "source": "NPR Arts", "region": "North America", "url": "https://feeds.npr.org/1008/rss.xml" },
+        { "source": "Latin American culture (Google News)", "region": "South America", "gnews": { "q": "culture OR film OR music OR art Brazil OR Argentina OR Colombia OR Peru OR Chile", "ed": "US" } },
+        { "source": "African culture (Google News)", "region": "Africa", "gnews": { "q": "Afrobeats OR Nollywood OR African art OR African film OR African literature", "ed": "NG" } },
+        { "source": "The Hindu Entertainment", "region": "Asia", "url": "https://www.thehindu.com/entertainment/feeder/default.rss" },
+        { "source": "Asian culture (Google News)", "region": "Asia", "gnews": { "q": "culture OR film OR K-pop OR anime OR exhibition Asia", "ed": "SG" } },
+        { "source": "Oceania culture (Google News)", "region": "Oceania", "gnews": { "q": "arts OR culture OR film OR music Australia OR New Zealand", "ed": "AU" } }
       ]
     },
     "legal": {
       "label": "Legal",
       "feeds": [
-        { "source": "The Guardian Law", "url": "https://www.theguardian.com/law/rss" },
-        { "source": "JURIST", "url": "https://www.jurist.org/news/feed/" },
-        { "source": "SCOTUSblog", "url": "https://www.scotusblog.com/feed/" },
-        { "source": "Above the Law", "url": "https://abovethelaw.com/feed/" }
+        { "source": "The Guardian Law", "region": "Europe", "url": "https://www.theguardian.com/law/rss" },
+        { "source": "European law (Google News)", "region": "Europe", "gnews": { "q": "European Court of Justice OR European Court of Human Rights OR EU regulation ruling", "ed": "GB" } },
+        { "source": "JURIST", "region": "Global", "url": "https://www.jurist.org/news/feed/" },
+        { "source": "SCOTUSblog", "region": "North America", "url": "https://www.scotusblog.com/feed/" },
+        { "source": "Above the Law", "region": "North America", "url": "https://abovethelaw.com/feed/" },
+        { "source": "South American law (Google News)", "region": "South America", "gnews": { "q": "supreme court OR court ruling Brazil OR Argentina OR Colombia OR Chile OR Peru", "ed": "US" } },
+        { "source": "African law (Google News)", "region": "Africa", "gnews": { "q": "high court OR supreme court OR constitutional court ruling Africa OR Nigeria OR Kenya OR South Africa", "ed": "ZA" } },
+        { "source": "Asian law (Google News)", "region": "Asia", "gnews": { "q": "supreme court OR high court ruling India OR Japan OR Singapore OR Hong Kong OR Philippines", "ed": "IN" } },
+        { "source": "Oceania law (Google News)", "region": "Oceania", "gnews": { "q": "High Court OR court ruling Australia OR New Zealand", "ed": "AU" } }
       ]
     },
     "forex": {
       "label": "Forex",
       "feeds": [
-        { "source": "FXStreet", "url": "https://www.fxstreet.com/rss/news" },
-        { "source": "Investing.com Forex", "url": "https://www.investing.com/rss/news_1.rss" },
-        { "source": "FXEmpire", "url": "https://www.fxempire.com/api/v1/en/articles/rss/news" },
+        { "source": "FXStreet", "region": "Global", "url": "https://www.fxstreet.com/rss/news" },
+        { "source": "Investing.com Forex", "region": "Global", "url": "https://www.investing.com/rss/news_1.rss" },
+        { "source": "FXEmpire", "region": "Global", "url": "https://www.fxempire.com/api/v1/en/articles/rss/news" },
         {
-          "source": "BBC Business",
+          "source": "BBC Business", "region": "Europe",
           "url": "https://feeds.bbci.co.uk/news/business/rss.xml",
           "keywords": ["forex", "currency", "currencies", "exchange rate", "dollar", "euro", "sterling", "pound", "yen", "yuan", "franc", "central bank", "interest rate", "federal reserve", "the fed", "ecb", "bank of england", "bank of japan", "inflation"]
-        }
+        },
+        { "source": "Euro & sterling (Google News)", "region": "Europe", "gnews": { "q": "euro OR sterling OR Swiss franc exchange rate ECB OR \"Bank of England\"", "ed": "GB" } },
+        { "source": "US & Canadian dollar (Google News)", "region": "North America", "gnews": { "q": "US dollar OR Canadian dollar OR Mexican peso forex Fed", "ed": "US" } },
+        { "source": "Latin American currencies (Google News)", "region": "South America", "gnews": { "q": "Brazilian real OR Argentine peso OR Chilean peso OR Colombian peso exchange rate", "ed": "US" } },
+        { "source": "African currencies (Google News)", "region": "Africa", "gnews": { "q": "rand OR naira OR Kenyan shilling OR Egyptian pound OR cedi exchange rate", "ed": "ZA" } },
+        { "source": "Asian currencies (Google News)", "region": "Asia", "gnews": { "q": "yen OR yuan OR rupee OR won OR Singapore dollar exchange rate", "ed": "SG" } },
+        { "source": "Aussie & Kiwi dollar (Google News)", "region": "Oceania", "gnews": { "q": "Australian dollar OR New Zealand dollar RBA OR RBNZ", "ed": "AU" } }
       ]
     }
   }
