@@ -26,7 +26,11 @@ RATES_FILE = os.environ.get("RATES_FILE")  # for local testing only
 GUARDIAN_KEY = os.environ.get("GUARDIAN_API_KEY", "").strip()
 GUARDIAN_FILE = os.environ.get("GUARDIAN_FILE")  # for local testing only
 # One API call per group each run: 3 calls an hour, 72 a day.
-GUARDIAN_SECTIONS = ["sport|football", "culture|film|music|books|artanddesign|stage|tv-and-radio", "law"]
+GUARDIAN_SECTIONS = {  # section query -> (Folio category, source name)
+    "sport|football": ("sport", "The Guardian Sport"),
+    "culture|film|music|books|artanddesign|stage|tv-and-radio": ("culture", "The Guardian Culture"),
+    "law": ("legal", "The Guardian Law"),
+}
 PER_CATEGORY = 240
 PER_FEED = 20          # so every continent gets a fair share
 MAX_AGE_DAYS = 5       # older stories are dropped
@@ -190,8 +194,8 @@ def words(title):
 
 
 def quality(item):
-    """Which copy of a duplicated story to keep: photo first, then summary, then newest."""
-    return (bool(item.get("image")), bool(item.get("summary")), item.get("published") or "")
+    """Which copy of a duplicated story to keep: full text first, then photo, summary, newest."""
+    return (bool(item.get("body")), bool(item.get("image")), bool(item.get("summary")), item.get("published") or "")
 
 
 def merge_duplicates(items):
@@ -343,22 +347,32 @@ def url_key(url):
 
 def guardian_articles():
     """Full article text for recent Guardian stories, from the Guardian's own API. Fetched fresh every run."""
+    batches = []  # (category, source, results)
     if GUARDIAN_FILE:
-        results = json.loads(Path(GUARDIAN_FILE).read_text())["response"]["results"]
+        data = json.loads(Path(GUARDIAN_FILE).read_text())
+        batches = [(b["category"], b["source"], b["results"]) for b in data["batches"]]
     elif not GUARDIAN_KEY:
         return {}, "skipped (no GUARDIAN_API_KEY secret set)"
     else:
-        results = []
-        for section in GUARDIAN_SECTIONS:
-            q = urllib.parse.urlencode({"section": section, "show-fields": "body,byline", "page-size": 50,
-                                        "order-by": "newest", "api-key": GUARDIAN_KEY})
-            results += json.loads(fetch(f"https://content.guardianapis.com/search?{q}"))["response"]["results"]
+        for section, (cat, source) in GUARDIAN_SECTIONS.items():
+            q = urllib.parse.urlencode({"section": section, "show-fields": "body,byline,trailText,thumbnail",
+                                        "page-size": 50, "order-by": "newest", "api-key": GUARDIAN_KEY})
+            batches.append((cat, source, json.loads(fetch(f"https://content.guardianapis.com/search?{q}"))["response"]["results"]))
     found = {}
-    for r in results:
-        f = r.get("fields") or {}
-        body = sanitize(f.get("body"))
-        if len(body) > 200:
-            found[url_key(r.get("webUrl"))] = {"body": body, "byline": clean(f.get("byline"))}
+    for cat, source, results in batches:
+        for r in results:
+            f = r.get("fields") or {}
+            body = sanitize(f.get("body"))
+            if len(body) <= 200:
+                continue
+            found[url_key(r.get("webUrl"))] = {
+                "body": body, "byline": clean(f.get("byline")),
+                # used when the story is not already in Folio from the RSS feeds
+                "title": clean(r.get("webTitle")), "link": r.get("webUrl"),
+                "summary": clean(f.get("trailText"), SUMMARY_CHARS),
+                "published": parse_date(r.get("webPublicationDate")),
+                "image": f.get("thumbnail"), "category": cat, "source": source,
+            }
     return found, f"{len(found)} full articles"
 
 
@@ -366,6 +380,14 @@ def main():
     config = json.loads(FEEDS_FILE.read_text())
     cutoff = (datetime.now(timezone.utc) - timedelta(days=MAX_AGE_DAYS)).isoformat()
     stories, report = [], []
+    try:
+        articles, note = guardian_articles()
+        report.append(f"OK   guardian {note}")
+    except Exception as exc:
+        articles = {}
+        hint = " (the key was rejected: check it was copied exactly and is activated)" if "401" in str(exc) or "403" in str(exc) else ""
+        report.append(f"FAIL guardian {type(exc).__name__}: {str(exc).replace(GUARDIAN_KEY, '***') if GUARDIAN_KEY else exc}{hint}")
+    used = set()
     for cat_id, cat in config["categories"].items():
         seen, cat_items = set(), []
         for feed in cat["feeds"]:
@@ -384,24 +406,28 @@ def main():
                 seen.add(i["link"])
                 cat_items.append({**i, "source": feed["source"], "category": cat_id,
                                   "region": feed.get("region", "Global")})
+        # Guardian full text: attach to stories already here, then add the rest as stories of their own
+        matched = added = 0
+        for st in cat_items:
+            a = articles.get(url_key(st["link"]))
+            if a:
+                st.update(body=a["body"], byline=a["byline"], body_from="The Guardian")
+                used.add(url_key(st["link"])); matched += 1
+        for key, a in articles.items():
+            if a["category"] != cat_id or key in used or not a["title"] or not fresh(a, cutoff):
+                continue
+            used.add(key); added += 1
+            cat_items.append({"title": a["title"], "link": a["link"], "summary": a["summary"],
+                              "published": a["published"], "image": a["image"], "publisher": "",
+                              "source": a["source"], "category": cat_id, "region": "Europe",
+                              "body": a["body"], "byline": a["byline"], "body_from": "The Guardian"})
+        if articles:
+            report.append(f"     {cat_id:8} guardian full text: {matched} matched, {added} added")
         before = len(cat_items)
         cat_items = merge_duplicates(cat_items)
         report.append(f"     {cat_id:8} merged {before - len(cat_items)} duplicate stories")
         cat_items.sort(key=lambda i: i["published"] or "", reverse=True)
         stories.extend(cat_items[:PER_CATEGORY])
-
-    try:
-        articles, note = guardian_articles()
-        added = 0
-        for st in stories:
-            a = articles.get(url_key(st["link"]))
-            if a:
-                st["body"], st["byline"], st["body_from"] = a["body"], a["byline"], "The Guardian"
-                added += 1
-        report.append(f"OK   guardian {note}, {added} matched to stories")
-    except Exception as exc:
-        hint = " (the key was rejected: check it was copied exactly and is activated)" if "401" in str(exc) or "403" in str(exc) else ""
-        report.append(f"FAIL guardian {type(exc).__name__}: {str(exc).replace(GUARDIAN_KEY, '***') if GUARDIAN_KEY else exc}{hint}")
 
     try:
         rates = fetch_rates()
