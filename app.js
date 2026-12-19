@@ -10,6 +10,7 @@
   const state = {
     cat: prefs.cat || "all",
     region: prefs.region || "",
+    gcat: prefs.gcat || "",     // section chosen inside the Guardian tab
     source: prefs.source || "",
     range: prefs.range || "0",
     mute: prefs.mute || "",
@@ -47,7 +48,7 @@
   const catLabel = (s) => `<span class="cat" data-cat="${esc(s.category)}">${esc(labels[s.category] || s.category)}</span>`;
 
   function persist() {
-    save("folio.prefs", { cat: state.cat, region: state.region, source: state.source, range: state.range, mute: state.mute });
+    save("folio.prefs", { cat: state.cat, gcat: state.gcat, region: state.region, source: state.source, range: state.range, mute: state.mute });
   }
 
   let toastTimer;
@@ -63,9 +64,9 @@
     const cutoff = +state.range ? Date.now() - +state.range * 3600e3 : 0;
     const pool = state.cat === "saved" ? saved : all;
     return pool.filter((s) => {
-      if (state.cat === "guardian") { if (!s.body) return false; }
+      if (state.cat === "guardian") { if (!s.body || (state.gcat && s.category !== state.gcat)) return false; }
       else if (state.cat !== "all" && state.cat !== "saved" && s.category !== state.cat) return false;
-      if (state.region && s.region !== state.region) return false;
+      if (state.region && state.cat !== "guardian" && s.region !== state.region) return false;
       if (state.source && s.source !== state.source) return false;
       if (cutoff && (!s.published || new Date(s.published) < cutoff)) return false;
       const hay = `${s.title} ${s.summary} ${s.source} ${s.publisher || ""}`.toLowerCase();
@@ -86,6 +87,13 @@
   }
 
   function renderChips() {
+    if (state.cat === "guardian") {             // sections instead of continents
+      const pool = all.filter((s) => s.body);
+      const cats = Object.keys(labels).filter((c) => pool.some((s) => s.category === c));
+      const chip = (c, label) => `<button class="chip" data-gcat="${esc(c)}" aria-pressed="${state.gcat === c}">${esc(label)}<small>${pool.filter((s) => !c || s.category === c).length}</small></button>`;
+      $("regions").innerHTML = chip("", "All") + cats.map((c) => chip(c, labels[c])).join("");
+      return;
+    }
     const pool = state.cat === "saved" ? saved
       : all.filter((s) => state.cat === "all" || (state.cat === "guardian" ? s.body : s.category === state.cat));
     const count = (r) => pool.filter((s) => !r || s.region === r).length;
@@ -116,7 +124,9 @@
       : null;
     const rest = current.filter((s) => s !== hero);
 
-    $("headline").textContent = state.q ? `“${state.q}”` : TITLES[state.cat] || TITLES.all;
+    $("headline").textContent = state.q ? `“${state.q}”`
+      : state.cat === "guardian" && state.gcat ? `The Guardian: ${labels[state.gcat] || state.gcat}.`
+      : TITLES[state.cat] || TITLES.all;
     $("status").textContent = current.length ? "" :
       state.cat === "saved" ? "Nothing saved yet. Tap the bookmark on any story." :
       all.length ? "No stories match. Try another filter." : "The first edition is on its way. Check back soon.";
@@ -259,7 +269,9 @@
   });
   $("regions").addEventListener("click", (e) => {
     const c = e.target.closest(".chip"); if (!c) return;
-    state.region = c.dataset.region; state.shown = PAGE; persist(); render();
+    if (c.dataset.gcat !== undefined) state.gcat = c.dataset.gcat;
+    else state.region = c.dataset.region;
+    state.shown = PAGE; persist(); render();
   });
   document.addEventListener("click", (e) => {
     const jump = e.target.closest("[data-jump]");
