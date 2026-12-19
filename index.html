@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Morning Folio — Sport · Culture · Legal · Forex</title>
+<meta name="theme-color" content="#3b2a1e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Lora:ital,wght@0,400;0,600;1,400&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="leather">
+  <div class="stitch">
+    <span id="today">—</span>
+    <span class="dot">✦</span>
+    <span id="issue">Vol. I</span>
+    <span class="dot">✦</span>
+    <span id="updated">Printing…</span>
+  </div>
+</div>
+
+<header class="masthead">
+  <p class="kicker">Est. 2012 · Printed fresh every hour</p>
+  <h1><a href="./">The Morning Folio</a></h1>
+  <p class="tagline">Sport <i>&amp;</i> Culture <i>&amp;</i> Legal <i>&amp;</i> Forex</p>
+</header>
+
+<nav class="ribbons" id="tabs" aria-label="Sections">
+  <button data-cat="all" class="active">All</button>
+  <button data-cat="sport">Sport</button>
+  <button data-cat="culture">Culture</button>
+  <button data-cat="legal">Legal</button>
+  <button data-cat="forex">Forex</button>
+</nav>
+
+<div class="ticker" aria-label="Latest forex headlines">
+  <span class="ticker-label">FX Wire</span>
+  <div class="ticker-track"><div class="ticker-move" id="ticker"></div></div>
+</div>
+
+<section class="filters">
+  <label class="field search">
+    <span>Search</span>
+    <input id="q" type="search" placeholder="e.g. Olympiacos, ECB, Supreme Court…">
+  </label>
+  <label class="field">
+    <span>Source</span>
+    <select id="source"><option value="">All sources</option></select>
+  </label>
+  <label class="field">
+    <span>Published</span>
+    <select id="range">
+      <option value="0">Any time</option>
+      <option value="24">Last 24 hours</option>
+      <option value="72">Last 3 days</option>
+      <option value="168">Last week</option>
+    </select>
+  </label>
+  <label class="field">
+    <span>Hide stories with</span>
+    <input id="mute" type="text" placeholder="words, separated, by commas">
+  </label>
+  <button id="reset" class="embossed" type="button">Reset</button>
+</section>
+
+<main class="paper">
+  <div id="status" class="status">Fetching this hour's edition…</div>
+  <article id="cover" class="cover" hidden></article>
+  <div class="columns">
+    <section id="grid" class="grid" aria-live="polite"></section>
+    <aside class="sidebar">
+      <div class="box">
+        <h3>The Index</h3>
+        <ul id="counts" class="counts"></ul>
+      </div>
+      <div class="box forexbox">
+        <h3>Currency Desk</h3>
+        <ol id="fxlist" class="fxlist"></ol>
+      </div>
+      <div class="box note">
+        <h3>Editor's Note</h3>
+        <p>Every headline links to its original publisher. Your filters are remembered on this device.</p>
+      </div>
+    </aside>
+  </div>
+  <button id="more" class="embossed more" type="button" hidden>Turn the page ›</button>
+</main>
+
+<footer class="colophon">
+  <p>The Morning Folio is assembled automatically from public RSS feeds. All stories © their respective publishers.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

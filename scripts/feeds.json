@@ -1,0 +1,44 @@
+{
+  "_note": "Add, remove or change sources here. 'keywords' (optional) keeps only stories that mention at least one of them.",
+  "categories": {
+    "sport": {
+      "label": "Sport",
+      "feeds": [
+        { "source": "BBC Sport", "url": "https://feeds.bbci.co.uk/sport/rss.xml" },
+        { "source": "The Guardian Sport", "url": "https://www.theguardian.com/uk/sport/rss" },
+        { "source": "ESPN", "url": "https://www.espn.com/espn/rss/news" },
+        { "source": "Sky Sports", "url": "https://www.skysports.com/rss/12040" }
+      ]
+    },
+    "culture": {
+      "label": "Culture",
+      "feeds": [
+        { "source": "The Guardian Culture", "url": "https://www.theguardian.com/uk/culture/rss" },
+        { "source": "BBC Arts", "url": "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml" },
+        { "source": "NPR Arts", "url": "https://feeds.npr.org/1008/rss.xml" }
+      ]
+    },
+    "legal": {
+      "label": "Legal",
+      "feeds": [
+        { "source": "The Guardian Law", "url": "https://www.theguardian.com/law/rss" },
+        { "source": "JURIST", "url": "https://www.jurist.org/news/feed/" },
+        { "source": "SCOTUSblog", "url": "https://www.scotusblog.com/feed/" },
+        { "source": "Above the Law", "url": "https://abovethelaw.com/feed/" }
+      ]
+    },
+    "forex": {
+      "label": "Forex",
+      "feeds": [
+        { "source": "FXStreet", "url": "https://www.fxstreet.com/rss/news" },
+        { "source": "Investing.com Forex", "url": "https://www.investing.com/rss/news_1.rss" },
+        { "source": "FXEmpire", "url": "https://www.fxempire.com/api/v1/en/articles/rss/news" },
+        {
+          "source": "BBC Business",
+          "url": "https://feeds.bbci.co.uk/news/business/rss.xml",
+          "keywords": ["forex", "currency", "currencies", "exchange rate", "dollar", "euro", "sterling", "pound", "yen", "yuan", "franc", "central bank", "interest rate", "federal reserve", "the fed", "ecb", "bank of england", "bank of japan", "inflation"]
+        }
+      ]
+    }
+  }
+}
