@@ -8,7 +8,7 @@
         { "source": "BBC Sport", "region": "Europe", "url": "https://feeds.bbci.co.uk/sport/rss.xml" },
         { "source": "The Guardian Sport", "region": "Europe", "url": "https://www.theguardian.com/uk/sport/rss" },
         { "source": "Greek sport (Google News)", "region": "Europe", "gnews": { "q": "Greece football OR basketball OR Olympiacos OR Panathinaikos OR AEK", "ed": "US" } },
-        { "source": "ESPN", "region": "North America", "url": "https://www.espn.com/espn/rss/news" },
+        { "source": "US sport (Google News)", "region": "North America", "gnews": { "q": "NFL OR NBA OR MLB OR NHL OR MLS", "ed": "US" } },
         { "source": "CBS Sports", "region": "North America", "url": "https://www.cbssports.com/rss/headlines/" },
         { "source": "South American sport (Google News)", "region": "South America", "gnews": { "q": "football Brazil OR Argentina OR Colombia OR Uruguay OR Chile OR Copa Libertadores", "ed": "US" } },
         { "source": "allAfrica Sport", "region": "Africa", "url": "https://allafrica.com/tools/headlines/rdf/sport/headlines.rdf" },
@@ -37,7 +37,7 @@
       "feeds": [
         { "source": "The Guardian Law", "region": "Europe", "url": "https://www.theguardian.com/law/rss" },
         { "source": "European law (Google News)", "region": "Europe", "gnews": { "q": "European Court of Justice OR European Court of Human Rights OR EU regulation ruling", "ed": "GB" } },
-        { "source": "JURIST", "region": "Global", "url": "https://www.jurist.org/news/feed/" },
+        { "source": "International law (Google News)", "region": "Global", "gnews": { "q": "International Court of Justice OR International Criminal Court OR UN tribunal ruling", "ed": "GB" } },
         { "source": "SCOTUSblog", "region": "North America", "url": "https://www.scotusblog.com/feed/" },
         { "source": "Above the Law", "region": "North America", "url": "https://abovethelaw.com/feed/" },
         { "source": "South American law (Google News)", "region": "South America", "gnews": { "q": "supreme court OR court ruling Brazil OR Argentina OR Colombia OR Chile OR Peru", "ed": "US" } },
@@ -49,7 +49,7 @@
     "forex": {
       "label": "Forex",
       "feeds": [
-        { "source": "FXStreet", "region": "Global", "url": "https://www.fxstreet.com/rss/news" },
+        { "source": "Major FX pairs (Google News)", "region": "Global", "gnews": { "q": "EUR/USD OR GBP/USD OR USD/JPY OR forex market", "ed": "US" } },
         { "source": "Investing.com Forex", "region": "Global", "url": "https://www.investing.com/rss/news_1.rss" },
         { "source": "FXEmpire", "region": "Global", "url": "https://www.fxempire.com/api/v1/en/articles/rss/news" },
         {
