@@ -322,6 +322,15 @@
     if (entries[0].isIntersecting && state.shown < current.length) { state.shown += PAGE; render(false); }
   }, { rootMargin: "600px" }).observe($("sentinel"));
   addEventListener("resize", moveThumb);
+  // fade the tab bar's edge when more tabs are hidden off-screen
+  const tabsEl = $("tabs");
+  const edge = () => {
+    tabsEl.classList.toggle("more-right", tabsEl.scrollLeft + tabsEl.clientWidth < tabsEl.scrollWidth - 4);
+    tabsEl.classList.toggle("more-left", tabsEl.scrollLeft > 4);
+  };
+  tabsEl.addEventListener("scroll", edge, { passive: true });
+  addEventListener("resize", edge);
+  setTimeout(edge, 300);
 
   // ---------- data ----------
   function setup(data) {
