@@ -217,7 +217,7 @@
       <div class="content">
         ${catLabel(s)}
         <h2>${esc(s.title)}</h2>
-        ${s.summary ? `<p>${esc(s.summary)}</p>` : ""}
+        ${s.summary ? `<div class="excerpt">${s.summary.split("\n").map((t) => `<p>${esc(t)}</p>`).join("")}</div>` : ""}
         ${meta(s)}
         ${s.also && s.also.length ? `<div class="also"><span>Also covered by</span>${s.also.map((a) =>
           `<a href="${esc(safeUrl(a.link))}" target="_blank" rel="noopener">${esc(a.publisher)}</a>`).join("")}</div>` : ""}

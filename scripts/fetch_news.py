@@ -25,7 +25,7 @@ PER_FEED = 20          # so every continent gets a fair share
 MAX_AGE_DAYS = 5       # older stories are dropped
 SIMILAR = 0.6          # headline word overlap at which two stories count as the same
 MAX_ALSO = 6           # extra publishers listed on a merged story
-SUMMARY_CHARS = 280
+SUMMARY_CHARS = 600   # a short excerpt for the story panel, never the whole article
 USER_AGENT = "Mozilla/5.0 (compatible; FolioNewsReader/1.0)"
 
 # Currency pairs shown in the Forex section: (label, ISO code, USD is the base?)
@@ -51,11 +51,19 @@ STOPWORDS = set("a an the of to in on for and or with at by from as is are was w
 def clean(text, limit=None):
     if not text:
         return ""
+    text = re.sub(r"(?is)<(script|style|figure|figcaption)\b.*?</\1>", " ", text)
+    text = re.sub(r"(?i)</p>|<br\s*/?>", "\n", text)
     text = re.sub(r"<[^>]+>", " ", text)
     text = html.unescape(text)
-    text = re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"(?i)\s*the post .{1,200}? appeared first on .{2,120}?\.?\s*$", "", text)  # WordPress footer
+    text = re.sub(r"(?i)\s*(continue reading|read more)\.*\s*$", "", text)
+    text = re.sub(r"[ \t\r\f\v]+", " ", text)
+    text = re.sub(r"\s*\n\s*", "\n", text).strip()
+    text = re.sub(r"\n{2,}", "\n", text)
     if limit and len(text) > limit:
-        text = text[:limit].rsplit(" ", 1)[0] + "…"
+        cut = text[:limit]
+        end = max(cut.rfind(". "), cut.rfind(".\n"))
+        text = cut[: end + 1] if end > limit * 0.5 else cut.rsplit(" ", 1)[0] + "…"
     return text
 
 
@@ -133,7 +141,10 @@ def parse_feed(xml_bytes):
         rdf = root.find("rss1:item", NS) is not None
         p = "rss1:" if rdf else ""
         for it in (root.findall("rss1:item", NS) if rdf else root.iter("item")):
-            desc = text_of(it, p + "description") or text_of(it, "content:encoded")
+            desc = text_of(it, p + "description")
+            body = text_of(it, "content:encoded")
+            if body and len(clean(desc)) < 200:
+                desc = body  # only an excerpt of it is kept (SUMMARY_CHARS)
             src = it.find("source")
             items.append({
                 "title": clean(text_of(it, p + "title")),
