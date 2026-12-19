@@ -79,6 +79,7 @@
   function moveThumb() {
     const tabs = $("tabs"), btn = tabs.querySelector(`[data-cat="${state.cat}"]`), thumb = tabs.querySelector(".thumb");
     tabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", b === btn));
+    $("savedBtn").classList.toggle("on", state.cat === "saved");
     if (!btn) return;
     thumb.style.width = btn.offsetWidth + "px";
     thumb.style.transform = `translateX(${btn.offsetLeft}px)`;
@@ -251,6 +252,10 @@
     const b = e.target.closest("button"); if (!b) return;
     state.cat = b.dataset.cat; state.shown = PAGE; persist(); render();
     b.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+  });
+  $("savedBtn").addEventListener("click", () => {
+    state.cat = state.cat === "saved" ? "all" : "saved"; state.shown = PAGE; persist(); render();
+    scrollTo({ top: 0, behavior: "smooth" });
   });
   $("regions").addEventListener("click", (e) => {
     const c = e.target.closest(".chip"); if (!c) return;

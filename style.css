@@ -89,6 +89,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .icon-btn:active { transform: scale(.92); }
 .icon-btn:focus { outline: none; }
 .icon-btn:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+#savedBtn.on svg { fill: currentColor; color: var(--accent); }
 #theme .sun { display: none; }
 :root[data-theme="dark"] #theme .sun { display: block; }
 :root[data-theme="dark"] #theme .moon { display: none; }
@@ -388,14 +389,23 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 /* ---------- small screens ---------- */
 @media (max-width: 640px) {
   .bar-inner { padding: 0 16px; gap: 6px; }
+  .brand { margin-right: 4px; }
+  .search, .search:focus-within { width: auto; flex: 1 1 auto; min-width: 0; padding: 0 10px; gap: 6px; }
+  .icon-btn { width: 34px; height: 34px; flex: none; }
   .wrap { padding: 0 16px 30px; }
   .intro { padding: 32px 0 20px; }
   .search kbd { display: none; }
+  .segmented { display: flex; width: 100%; }
+  .segmented button { flex: 1 1 auto; padding: 7px 6px; font-size: 13px; }
+  .segmented button[data-cat="saved"] { display: none; }
   .grid { grid-template-columns: 1fr; gap: 16px; }
   .hero { border-radius: 22px; margin-top: 20px; }
   .hero p { display: none; }
   .sheet .content { padding: 22px 22px 28px; }
   .sheet h2 { font-size: 25px; }
+}
+@media (max-width: 380px) {
+  .segmented button { padding: 7px 4px; font-size: 12.5px; letter-spacing: -.01em; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
