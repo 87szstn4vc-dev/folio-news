@@ -19,7 +19,7 @@
   let saved = load("folio.saved", []);          // full story objects, newest first
   let all = [], labels = {}, regionOrder = [], current = [], rates = null;
 
-  const TITLES = { all: "The world, filtered.", sport: "Sport.", culture: "Culture.", legal: "Legal.", forex: "Forex.", saved: "Saved for later." };
+  const TITLES = { all: "The world, filtered.", sport: "Sport.", culture: "Culture.", legal: "Legal.", forex: "Forex.", guardian: "The Guardian, in full.", saved: "Saved for later." };
   const ICON = {
     bookmark: '<svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-6-4.5-6 4.5z"/></svg>',
     out: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
@@ -63,7 +63,8 @@
     const cutoff = +state.range ? Date.now() - +state.range * 3600e3 : 0;
     const pool = state.cat === "saved" ? saved : all;
     return pool.filter((s) => {
-      if (state.cat !== "all" && state.cat !== "saved" && s.category !== state.cat) return false;
+      if (state.cat === "guardian") { if (!s.body) return false; }
+      else if (state.cat !== "all" && state.cat !== "saved" && s.category !== state.cat) return false;
       if (state.region && s.region !== state.region) return false;
       if (state.source && s.source !== state.source) return false;
       if (cutoff && (!s.published || new Date(s.published) < cutoff)) return false;
@@ -84,11 +85,13 @@
   }
 
   function renderChips() {
-    const pool = state.cat === "saved" ? saved : all.filter((s) => state.cat === "all" || s.category === state.cat);
+    const pool = state.cat === "saved" ? saved
+      : all.filter((s) => state.cat === "all" || (state.cat === "guardian" ? s.body : s.category === state.cat));
     const count = (r) => pool.filter((s) => !r || s.region === r).length;
     const chip = (r, label) =>
       `<button class="chip" data-region="${esc(r)}" aria-pressed="${state.region === r}">${esc(label)}<small>${count(r)}</small></button>`;
-    $("regions").innerHTML = chip("", "Worldwide") + regionOrder.map((r) => chip(r, r)).join("");
+    const shown = regionOrder.filter((r) => count(r) > 0 || state.region === r);
+    $("regions").innerHTML = shown.length > 1 ? chip("", "Worldwide") + shown.map((r) => chip(r, r)).join("") : "";
   }
 
   function cardHTML(s, i) {
@@ -135,7 +138,7 @@
       $("markets").hidden = !showRates;
       if (showRates) renderRates();
       $("syncbar").hidden = !(state.cat === "saved" && saved.length);
-      $("gridTitle").textContent = state.cat === "saved" ? "Your list" : state.q ? "Results" : "Latest";
+      $("gridTitle").textContent = state.cat === "saved" ? "Your list" : state.q ? "Results" : state.cat === "guardian" ? "Read in Folio" : "Latest";
       $("gridHead").hidden = !rest.length;
       renderChips();
       moveThumb();
