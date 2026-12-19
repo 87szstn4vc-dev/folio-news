@@ -123,7 +123,7 @@
       if (hero) {
         h.className = "hero has-img";
         h.dataset.link = hero.link; h.dataset.cat = hero.category;
-        h.innerHTML = `<img src="${esc(hero.image)}" alt="" referrerpolicy="no-referrer" onerror="this.closest('.hero').classList.remove('has-img');this.remove()">
+        h.innerHTML = `<img src="${esc(hero.image)}" alt="" referrerpolicy="no-referrer" onerror="const h=this.closest('.hero');h.classList.remove('has-img');h.querySelector('.veil')?.remove();this.remove()">
           <div class="veil"></div>
           <div class="body">${catLabel(hero)}<h2>${esc(hero.title)}</h2>${hero.summary ? `<p>${esc(hero.summary)}</p>` : ""}${meta(hero)}</div>`;
       }
